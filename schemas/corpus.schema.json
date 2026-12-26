@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "corpus-pdf-forensique/0.1",
+  "title": "Corpus de PDF originaux et modifiés (export unique)",
+  "description": "Même structure que schema.sql : un document = un PDF (pdf_file) avec soit une branche « original », soit une branche « modified ». Les codes du questionnaire LimeSurvey 848441 sont indiqués dans les descriptions.",
+  "type": "object",
+  "required": ["schema", "schema_version", "generated_at", "documents"],
+  "properties": {
+    "schema": {"const": "corpus-pdf-forensique"},
+    "schema_version": {"type": "string"},
+    "generated_at": {"type": "string"},
+    "source": {"type": "string"},
+    "questionnaire": {"type": "string"},
+    "hash_algorithm": {"const": "SHA-256"},
+    "examiners": {"type": "array", "items": {"type": "string"}},
+    "documents": {"type": "array", "items": {"$ref": "#/$defs/document"}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "bool01": {"type": "integer", "enum": [0, 1]},
+    "texte": {"type": ["string", "null"]},
+
+    "document": {
+      "type": "object",
+      "required": ["hash_sha256", "examiner", "entry_date", "file_name", "file_size_bytes", "status"],
+      "properties": {
+        "id_plan": {"type": "string", "description": "Identifiant de travail (plan), pas un identifiant de la base"},
+        "hash_sha256": {"$ref": "#/$defs/hash", "description": "G01Q08"},
+        "examiner": {"type": "string", "description": "G01Q01"},
+        "entry_date": {"type": "string", "format": "date", "description": "G01Q02"},
+        "os_used": {"enum": ["macOS", "Windows", "Linux", "iOS", "Android", "other", null], "description": "G01Q10"},
+        "os_version": {"$ref": "#/$defs/texte", "description": "G01Q11"},
+        "file_name": {"type": "string", "description": "G01Q12"},
+        "file_size_bytes": {"type": "integer", "minimum": 1, "description": "G01Q13"},
+        "num_pages": {"type": ["integer", "null"], "minimum": 1, "description": "G01Q14"},
+        "status": {"enum": ["original", "modified"], "description": "G01Q05"},
+        "file_path": {"$ref": "#/$defs/texte", "description": "G01Q52 (fichier déposé)"},
+        "comments": {"$ref": "#/$defs/texte", "description": "G18Q60"},
+        "observed_features": {"$ref": "#/$defs/observed"},
+        "original": {"$ref": "#/$defs/original"},
+        "modified": {"$ref": "#/$defs/modified"}
+      },
+      "oneOf": [
+        {"properties": {"status": {"const": "original"}}, "required": ["original"], "not": {"required": ["modified"]}},
+        {"properties": {"status": {"const": "modified"}}, "required": ["modified"], "not": {"required": ["original"]}}
+      ]
+    },
+
+    "original": {
+      "type": "object",
+      "required": ["creation_type", "content"],
+      "properties": {
+        "category": {"enum": ["contract", "bank_document", "invoice", "official_letter", "report", "form", "identity_document", null], "description": "G02Q15"},
+        "purpose": {"$ref": "#/$defs/texte", "description": "G02Q16"},
+        "creation_type": {"enum": ["digital", "scanned"], "description": "G02Q18"},
+        "digitally_created": {
+          "type": "object",
+          "required": ["software"],
+          "properties": {
+            "software": {"type": "string", "description": "G03Q30"},
+            "software_version": {"$ref": "#/$defs/texte", "description": "G03Q32"},
+            "environment": {"enum": ["desktop", "web", "mobile", null], "description": "G03Q31"},
+            "password_protected": {"$ref": "#/$defs/bool01"}, "ocr_processed": {"$ref": "#/$defs/bool01"},
+            "compressed": {"$ref": "#/$defs/bool01"}, "hybrid": {"$ref": "#/$defs/bool01"},
+            "contains_javascript": {"$ref": "#/$defs/bool01"}, "characteristics_unknown": {"$ref": "#/$defs/bool01"},
+            "metadata_deleted": {"$ref": "#/$defs/bool01"}, "metadata_added": {"$ref": "#/$defs/bool01"},
+            "metadata_unknown": {"$ref": "#/$defs/bool01"}
+          }
+        },
+        "scanned": {
+          "type": "object",
+          "properties": {
+            "scanner_brand": {"$ref": "#/$defs/texte", "description": "G06Q33_SQ002"},
+            "scanner_model": {"$ref": "#/$defs/texte", "description": "G06Q33_SQ001"},
+            "scan_parameters": {"$ref": "#/$defs/texte", "description": "G06Q34"},
+            "scan_mode": {"enum": ["computer", "scanner_buttons", null], "description": "G06Q35"}
+          }
+        },
+        "content": {
+          "type": "object",
+          "description": "G03Q19 / G04Q20",
+          "required": ["typed_text", "images", "handwritten_text", "handwritten_sign", "scanned_sign", "certificate_sign", "hyperlinks", "details"],
+          "properties": {
+            "typed_text": {"$ref": "#/$defs/bool01"}, "images": {"$ref": "#/$defs/bool01"},
+            "handwritten_text": {"$ref": "#/$defs/bool01"}, "handwritten_sign": {"$ref": "#/$defs/bool01"},
+            "scanned_sign": {"$ref": "#/$defs/bool01"}, "certificate_sign": {"$ref": "#/$defs/bool01"},
+            "hyperlinks": {"$ref": "#/$defs/bool01"},
+            "details": {"type": "array", "items": {"$ref": "#/$defs/content_detail"}}
+          }
+        }
+      },
+      "oneOf": [
+        {"properties": {"creation_type": {"const": "digital"}}, "required": ["digitally_created"]},
+        {"properties": {"creation_type": {"const": "scanned"}}, "required": ["scanned"]}
+      ]
+    },
+
+    "content_detail": {
+      "type": "object",
+      "required": ["element_type"],
+      "properties": {
+        "element_type": {"enum": ["text", "image", "signature", "hyperlink", "other"]},
+        "text_value": {"$ref": "#/$defs/texte", "description": "G04Q61"},
+        "font_style": {"$ref": "#/$defs/texte", "description": "G04Q62 police"},
+        "font_size": {"$ref": "#/$defs/texte", "description": "G04Q62 taille"},
+        "font_color": {"$ref": "#/$defs/texte", "description": "G04Q62 couleur"},
+        "vectorial": {"$ref": "#/$defs/texte", "description": "G04Q62 gras, italique…"},
+        "cropped": {"enum": [0, 1, null], "description": "G05Q27"},
+        "copy_or_drag": {"enum": ["drag_and_drop", "copy", "unknown", null], "description": "G05Q29"},
+        "upload_image": {"$ref": "#/$defs/texte", "description": "G05Q28"},
+        "image_source": {"$ref": "#/$defs/texte", "description": "G06Q58"}
+      }
+    },
+
+    "modified": {
+      "type": "object",
+      "required": ["original_hash", "tools", "nature_of_modification"],
+      "properties": {
+        "original_hash": {"$ref": "#/$defs/hash", "description": "G05Q20"},
+        "save_method": {"type": ["string", "null"], "pattern": "^(incremental|full_rewrite|save_mode_unknown|save_as_mode_unknown|unknown|other.*)$", "description": "SAVEMODE (+ SAVEMODE_other)"},
+        "description_other": {"$ref": "#/$defs/texte", "description": "G17Q58"},
+        "tools": {
+          "type": "array", "minItems": 1, "description": "G07Q43 + G07Q44",
+          "items": {"type": "object", "required": ["software"],
+                    "properties": {"software": {"type": "string"}, "software_version": {"$ref": "#/$defs/texte"}}}
+        },
+        "nature_of_modification": {
+          "type": "object", "description": "G07Q48 + G08Q49…57",
+          "required": ["details"],
+          "properties": {
+            "typed_text": {"$ref": "#/$defs/bool01"}, "images": {"$ref": "#/$defs/bool01"},
+            "handwritten_text": {"$ref": "#/$defs/bool01"}, "handwritten_sign": {"$ref": "#/$defs/bool01"},
+            "scanned_sign": {"$ref": "#/$defs/bool01"}, "certificate_sign": {"$ref": "#/$defs/bool01"},
+            "hyperlinks": {"$ref": "#/$defs/bool01"}, "metadata": {"$ref": "#/$defs/bool01"},
+            "pages": {"$ref": "#/$defs/bool01"}, "other": {"$ref": "#/$defs/bool01"},
+            "other_text": {"$ref": "#/$defs/texte"},
+            "details": {
+              "type": "array", "minItems": 1,
+              "items": {"type": "object", "required": ["element_type", "action_type"],
+                "properties": {
+                  "element_type": {"enum": ["typed_text", "image", "handwritten_text", "handwritten_sign", "scanned_sign",
+                                            "certificate_sign", "hyperlink", "metadata", "page", "other"]},
+                  "action_type": {"enum": ["addition", "modification", "deletion", "font_style_change", "repositioning", "copy_paste",
+                                           "cropping", "replacement", "resizing", "rotation", "masking", "duplication",
+                                           "creator_changed", "producer_changed", "dates_changed", "title_author_subject_changed",
+                                           "reordering", "merging", "splitting", "other"]},
+                  "comment": {"$ref": "#/$defs/texte"}
+                }}
+            }
+          }
+        }
+      }
+    },
+
+    "observed": {
+      "type": "object",
+      "description": "Caractéristiques mesurées automatiquement (jamais saisies)",
+      "properties": {
+        "pdf_version": {"$ref": "#/$defs/texte"}, "producer": {"$ref": "#/$defs/texte"}, "creator": {"$ref": "#/$defs/texte"},
+        "creation_date": {"$ref": "#/$defs/texte"}, "mod_date": {"$ref": "#/$defs/texte"},
+        "eof_count": {"type": "integer"}, "has_xmp": {"enum": [0, 1, null]}, "encrypted": {"enum": [0, 1]},
+        "fonts": {"type": "string"}, "image_count": {"type": ["integer", "null"]}, "annotation_count": {"type": ["integer", "null"]},
+        "tool_used": {"type": "string"}, "extracted_at": {"type": "string"}
+      }
+    }
+  }
+}
