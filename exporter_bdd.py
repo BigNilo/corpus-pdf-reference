@@ -1,20 +1,16 @@
 #!/usr/bin/env python3
 """
-exporter_bdd.py – Construit la base de données du corpus à partir de plan_originaux.xlsx
-(les mêmes valeurs que celles importées dans LimeSurvey) :
+exporter_bdd.py – Construit la base de données du corpus.
 
     corpus.sqlite   base SQLite (schéma : schema.sql)
     corpus.json     un seul fichier JSON avec tous les documents (schéma : corpus.schema.json)
 
-Deux sources possibles :
-  1) le plan Excel du mémoire (par défaut) ;
-  2) les RÉPONSES DU QUESTIONNAIRE exportées de LimeSurvey (cas réel) :
+ Source possible :
+     Les RÉPONSES DU QUESTIONNAIRE exportées de LimeSurvey (cas réel) :
      LimeSurvey → Réponses → Exporter → « Exportation VV » (fichier .csv/.txt séparé par tabulations).
 
-Utilisation (dans corpus/bdd/) :
-    python3 exporter_bdd.py                  # Excel : uniquement les lignes « Fait »
-    python3 exporter_bdd.py --tous           # Excel : Fait + En cours
-    python3 exporter_bdd.py --vv vvexport_848441.csv [autre.csv …]   # réponses LimeSurvey
+Utilisation :                  
+    python3 exporter_bdd.py --vv vvexport_757795.csv [autre.csv …]   # réponses LimeSurvey
     python3 exporter_bdd.py --mesures        # + caractéristiques observables (PyMuPDF) si les PDF sont présents
 """
 import csv
@@ -22,7 +18,7 @@ import argparse, datetime, hashlib, json, re, sqlite3, sys, shutil
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-BASE = ICI.parent if ICI.name == "bdd" else ICI          # dossier corpus/
+BASE = ICI.parent if ICI.name == "bdd" else ICI
 PLAN = BASE / "00_plan" / "plan_originaux.xlsx"
 SORTIE = ICI / "base"                 
 SCHEMAS = ICI / "schemas" 
